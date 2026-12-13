@@ -245,3 +245,4 @@ h3.sub.u-FARM { color: var(--farm); } h3.sub.u-STORE { color: var(--store); } h3
 .bu { display: inline-block; font-size: 15px; font-weight: 600; margin-top: 2px; }
 .bu::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
 .bu.u-FARM { color: var(--farm); } .bu.u-STORE { color: var(--store); } .bu.u-CC-MIRAI { color: var(--cc); }
+.signin button:disabled { opacity: .5; cursor: default; }

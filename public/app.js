@@ -420,12 +420,20 @@ function showSignin() {
   main.hidden = true;
   freshBtn.textContent = '';
   const sec = document.getElementById('signin'); sec.hidden = false;
+  const msg = document.getElementById('signin-msg'), btn = document.querySelector('#signin-form button');
+  const hp = new URLSearchParams(location.hash.slice(1));
+  if (hp.get('error_code') === 'otp_expired') msg.textContent = 'That sign-in link has expired or was already used. Each new link cancels the older ones, so always open the newest email.';
+  else if (hp.get('error')) msg.textContent = 'Sign-in did not finish. Please ask for a new link.';
+  if (hp.get('error')) history.replaceState(null, '', location.pathname);
   document.getElementById('signin-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const email = document.getElementById('email').value.trim(), msg = document.getElementById('signin-msg');
-    msg.textContent = 'Sending…';
+    const email = document.getElementById('email').value.trim();
+    msg.textContent = 'Sending…'; btn.disabled = true;
     const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-    msg.textContent = error ? `The link could not be sent: ${error.message}` : `Link sent to ${email}. Open your email on this phone and tap the link.`;
+    if (error && /rate limit/i.test(error.message)) msg.textContent = 'Too many sign-in emails were sent in the last hour. Please wait about an hour, then press the button once.';
+    else if (error) msg.textContent = `The link could not be sent: ${error.message}`;
+    else msg.textContent = `Link sent to ${email}. Open the newest email in this same browser and tap the link. Press the button only once.`;
+    setTimeout(() => { btn.disabled = false; }, 60000);
   });
 }
 

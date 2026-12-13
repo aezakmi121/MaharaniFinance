@@ -1,5 +1,5 @@
 // Keeps the app shell available so it opens like an app. Figures always come fresh from the server.
-const CACHE = 'finance-shell-v2';
+const CACHE = 'finance-shell-v3';
 const SHELL = ['/', '/index.html', '/app.css', '/app.js', '/config.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
