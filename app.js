@@ -58,6 +58,16 @@ function rows(items) {
 }
 const balance = (code, unit = state.unit) => sum(state.data.balances.filter(b => b.code === code && inUnit(b.bu, unit)));
 
+function lead(cls, kicker, value, sub, extra = '') {
+  return `<section class="lead ${cls}"><p class="lk">${esc(kicker)}</p><p class="lv">${value}</p>${sub ? `<p class="ls">${esc(sub)}</p>` : ''}${extra}</section>`;
+}
+function ioBars(inc, out) {
+  const max = Math.max(inc, out, 1);
+  return `<div class="io lio"><div><span>Money in</span><b>${rupee(inc)}</b><i style="width:${(inc / max * 100).toFixed(1)}%"></i></div>
+    <div><span>Money out</span><b>${rupee(out)}</b><i class="out" style="width:${(out / max * 100).toFixed(1)}%"></i></div></div>`;
+}
+const INCOME_EVENTS = new Set(['store_daily_close', 'plant_sale', 'customer_advance_received', 'customer_credit_collection', 'record_income']);
+
 /* ---------- figures ---------- */
 function monthTotals(month, unit = state.unit) {
   const m = state.data.monthly.filter(r => r.month === month && inUnit(r.bu, unit));
@@ -177,27 +187,39 @@ function activity() {
   const list = state.data.activity.filter(e => inUnit(e.bu));
   if (!list.length) return block('What happened', '', '<p class="empty">Nothing recorded yet.</p>');
   const shown = list.slice(0, state.feedShown);
-  let html = '', day = '';
+  const week = list.filter(e => daysAgo(e.date) < 7 && !e.undone && e.type !== 'reversal');
+  const wIn = sum(week.filter(e => INCOME_EVENTS.has(e.type)));
+  const wOut = sum(week.filter(e => !INCOME_EVENTS.has(e.type) && e.type !== 'money_transfer'));
+  let feed = '', day = '';
   shown.forEach(e => {
     if (e.date !== day) {
-      if (day) html += '</ul>';
+      if (day) feed += '</ul>';
       day = e.date;
       const label = daysAgo(e.date) === 0 ? 'Today' : daysAgo(e.date) === 1 ? 'Yesterday' : parseDay(e.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-      html += `<h3 class="day">${esc(label)}</h3><ul class="feed">`;
+      feed += `<h3 class="day">${esc(label)}</h3><ul class="feed">`;
     }
-    const what = (EVENT[e.type] || 'Entry') + (state.unit === 'ALL' && e.bu ? `, ${unitName(e.bu)}` : '');
+    const what = EVENT[e.type] || 'Entry';
+    const tag = state.unit === 'ALL' && e.bu ? `<span class="bu u-${esc(e.bu)}">${esc(unitName(e.bu))}</span>` : '';
+    const sign = INCOME_EVENTS.has(e.type) ? '+' : '';
     const detail = e.type === 'farmer_settlement' ? `${e.n} farmers` : cleanDesc(e);
-    html += `<li class="${e.undone ? 'undone' : ''}"><div class="line"><span class="what">${esc(what)}</span><b>${rupee(e.amount)}</b></div>
-      ${e.undone ? '<div class="detail">Undone later</div>' : ''}${detail ? `<div class="detail">${esc(detail)}</div>` : ''}</li>`;
+    feed += `<li class="${e.undone ? 'undone' : ''}"><div class="line"><span class="what">${esc(what)}</span><b class="${sign ? 'in' : ''}">${sign}${rupee(e.amount)}</b></div>
+      ${tag}${e.undone ? '<div class="detail">Undone later</div>' : ''}${detail ? `<div class="detail">${esc(detail)}</div>` : ''}</li>`;
   });
-  html += '</ul>';
-  if (list.length > shown.length) html += `<button class="more" type="button" id="more">Show older entries</button>`;
-  return `<section class="block"><div class="head"><h2>What happened</h2></div>${html}</section>`;
+  feed += '</ul>';
+  if (list.length > shown.length) feed += `<button class="more" type="button" id="more">Show older entries</button>`;
+  return lead('l-' + state.unit, 'Last 7 days', `${week.length} entries`, 'recorded from chat. Amounts with + are money coming in.', ioBars(wIn, wOut)) +
+    `<section class="block"><div class="head"><h2>Every entry, newest first</h2></div>${feed}</section>`;
 }
 
 function owed() {
   const d = state.data, u = state.unit;
-  let html = '';
+  const pplAll = d.people.filter(p => inUnit(p.bu));
+  const owedToUsTotal = (u === 'ALL' || u === 'STORE' ? balance('1100', 'STORE') : 0)
+    + (u === 'ALL' || u === 'CC-MIRAI' ? sum(d.farmer_advances.filter(f => num(f.outstanding_balance) > 0), f => f.outstanding_balance) : 0)
+    + Math.max(0, balance('1250'));
+  let html = `<section class="lead l-${u}"><p class="lk">Who owes whom</p><div class="pair lpair">
+    <div><span class="pv">${rupee(sum(pplAll, p => p.owed))}</span><span class="pl">you owe people who paid from their own pocket</span></div>
+    <div><span class="pv">${rupee(owedToUsTotal)}</span><span class="pl">customers, farmers and staff owe you</span></div></div></section>`;
   const ib = d.between_businesses.filter(r => u === 'ALL' || r.owing_business === u || r.owed_to_business === u);
   html += block('Between your businesses', 'When one business pays for another (usually the Store\'s BOB account paying for the Farm or Collection Centre), the other business owes it back.',
     ib.length ? rows(ib.map(r => ({ k: `${unitName(r.owing_business)} owes ${unitName(r.owed_to_business)}`, v: rupee(r.amount_owed) })))
@@ -233,16 +255,15 @@ function owed() {
 }
 
 function farm() {
-  const d = state.data;
+  const d = state.data, fm = monthTotals(thisMonth(), 'FARM');
   const feed = d.feed.filter(f => f.business === 'FARM');
-  let html = block('Feed in stock', 'Feed bought and not yet used up. When new feed of the same kind is bought, the old stock is counted as used unless you say some is left.',
+  let html = lead('l-FARM', 'Farm, this month', rupee(fm.spent), 'spent on running the farm') + block('Feed in stock', 'Feed bought and not yet used up. When new feed of the same kind is bought, the old stock is counted as used unless you say some is left.',
     feed.length ? rows([...feed.map(f => ({
       k: f.item_key.replace(/^./, c => c.toUpperCase()),
       ks: `${f.quantity_left ? Math.round(f.quantity_left).toLocaleString('en-IN') + ' ' + f.unit + ' left, ' : ''}bought ${dayText(f.oldest_purchase)}`,
       v: rupee(f.value_left)
     })), { k: 'Total feed in stock', v: rupee(sum(feed, f => f.value_left)), cls: 'total' }]) : '<p class="say">No feed in stock is recorded.</p>');
-  const m = monthTotals(thisMonth(), 'FARM');
-  html += block('Farm spending this month', 'Money spent on the farm this month, by kind.', `<p class="big">${rupee(m.spent)}</p>${bars(byKind(m.rows, 'expense'))}`);
+  html += block('Farm spending by kind', 'Money spent on the farm this month, by kind, biggest first.', bars(byKind(fm.rows, 'expense')));
   html += block('Cost per litre', 'What one litre of the farm\'s milk costs to produce: all farm spending divided by litres produced.',
     '<p class="say">Send the farm\'s milk litres in chat, for example "farm milk 120 litres today", and this will fill in.</p>');
   return html;
@@ -251,7 +272,8 @@ function farm() {
 function store() {
   const d = state.data, days = d.store_days.slice(-30);
   const last = d.store_days.at(-1);
-  let html = '';
+  const sm = d.store_days.filter(x => String(x.date).startsWith(thisMonth()));
+  let html = lead('l-STORE', 'Store, this month', rupee(sum(sm, x => x.total)), `sold in ${sm.length} day${sm.length === 1 ? '' : 's'}, about ${rupee(sum(sm, x => x.total) / Math.max(sm.length, 1))} a day`);
   if (days.length) {
     const max = Math.max(...days.map(x => num(x.cash) + num(x.upi) + num(x.credit)), 1);
     const late = last && daysAgo(last.date) > 1;
@@ -273,8 +295,8 @@ function store() {
 }
 
 function centre() {
-  const d = state.data, c = d.farmer_cycles[0];
-  let html = '';
+  const d = state.data, c = d.farmer_cycles[0], cm = monthTotals(thisMonth(), 'CC-MIRAI');
+  let html = lead('l-CC-MIRAI', 'Collection Centre, this month', rupee(cm.left), 'left over after paying for milk', ioBars(cm.income, cm.spent));
   if (c) {
     const perL = num(c.litres) ? num(c.milk_cost) / num(c.litres) : 0;
     html += block('Latest farmer fortnight', 'Milk bought from farmers in the last settled fortnight, and how much is still to be paid to them.',
@@ -302,7 +324,7 @@ function business() {
   if (u === 'FARM') return farm();
   if (u === 'STORE') return store();
   if (u === 'CC-MIRAI') return centre();
-  return `<h3 class="sub u-FARM">Farm</h3>${farm()}<h3 class="sub u-STORE">Store</h3>${store()}<h3 class="sub u-CC-MIRAI">Collection Centre</h3>${centre()}`;
+  return farm() + store() + centre();
 }
 
 function month() {
@@ -312,8 +334,7 @@ function month() {
   const mk = months[state.monthIdx], t = monthTotals(mk);
   let html = `<div class="pager"><button type="button" id="prev" ${state.monthIdx === 0 ? 'disabled' : ''}>Earlier</button>
     <strong>${esc(monthName(mk))}</strong><button type="button" id="next" ${state.monthIdx === months.length - 1 ? 'disabled' : ''}>Later</button></div>`;
-  html += block('Left over', 'Money earned minus money spent in this month. Feed counts as spent when it is used, not when it is bought.',
-    `<p class="big">${rupee(t.left)}</p><p class="say">${rupee(t.income)} earned, ${rupee(t.spent)} spent.</p>`);
+  html += lead('l-' + state.unit, 'Left over', rupee(t.left), 'money earned minus money spent. Feed counts when it is used.', ioBars(t.income, t.spent));
   if (state.unit === 'ALL') {
     html += block('By business', 'How each business did this month.', rows(['FARM', 'STORE', 'CC-MIRAI'].map(b => {
       const x = monthTotals(mk, b); return { k: UNITS[b], ks: `${rupee(x.income)} earned, ${rupee(x.spent)} spent`, v: rupee(x.left) };

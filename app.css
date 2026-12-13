@@ -224,3 +224,24 @@ h3.sub.u-FARM { color: var(--farm); } h3.sub.u-STORE { color: var(--store); } h3
 
 /* quieter section headings so numbers lead */
 .head h2 { font-size: 18px; }
+
+/* ---------- Lead panel at the top of each screen ---------- */
+.lead { --lc: var(--indigo); --lb: #eceff7; background: var(--lb); border-radius: 18px; padding: 16px 18px 18px; margin: 14px 0 4px; }
+.lead.l-FARM { --lc: var(--farm); --lb: var(--farm-bg); }
+.lead.l-STORE { --lc: var(--store); --lb: var(--store-bg); }
+.lead.l-CC-MIRAI { --lc: var(--cc); --lb: var(--cc-bg); }
+.lead .lk { margin: 0; color: var(--lc); font-weight: 700; font-size: 18px; }
+.lead .lv { margin: 2px 0 0; font-size: 44px; font-weight: 800; line-height: 1.08; letter-spacing: -.015em; }
+.lead .ls { margin: 0; color: var(--muted); }
+.lio span { color: var(--muted); }
+.lio i { background: #3f9a5a; }
+.lio i.out { background: #c98a2b; }
+.lpair { margin-top: 10px; }
+.lpair > div { background: #fff; border-radius: 14px; padding: 12px; }
+.pager + .lead { margin-top: 16px; }
+
+/* ---------- Activity extras ---------- */
+.feed b.in { color: #2b7a44; }
+.bu { display: inline-block; font-size: 15px; font-weight: 600; margin-top: 2px; }
+.bu::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+.bu.u-FARM { color: var(--farm); } .bu.u-STORE { color: var(--store); } .bu.u-CC-MIRAI { color: var(--cc); }
