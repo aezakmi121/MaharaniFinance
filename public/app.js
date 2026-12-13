@@ -131,7 +131,9 @@ function tiles() {
   const farm = monthTotals(thisMonth(), 'FARM'), store = monthTotals(thisMonth(), 'STORE'), cc = monthTotals(thisMonth(), 'CC-MIRAI');
   const feed = sum(d.feed.filter(f => f.business === 'FARM'), f => f.value_left);
   const t = [
-    { u: 'FARM', n: rupee(farm.spent), what: 'spent this month', s: `Feed in stock worth ${rupee(feed)}.` },
+    (() => { const mk = farmMilk(); return mk.litres
+      ? { u: 'FARM', n: `₹${(farm.spent / mk.litres).toFixed(2)}`, what: 'cost per litre', s: `${Math.round(mk.litres).toLocaleString('en-IN')} L produced, ${rupee(farm.spent)} spent this month.` }
+      : { u: 'FARM', n: rupee(farm.spent), what: 'spent this month', s: `Feed in stock worth ${rupee(feed)}.` }; })(),
     { u: 'STORE', n: rupee(sum(store.rows.filter(r => r.code === '4000'))), what: 'sold this month', s: `Customers owe ${rupee(balance('1100', 'STORE'))}.` },
     { u: 'CC-MIRAI', n: rupee(cc.left), what: 'left over this month', s: cyc ? `Last fortnight ${Math.round(num(cyc.litres)).toLocaleString('en-IN')} L bought at about ₹${(num(cyc.milk_cost) / Math.max(num(cyc.litres), 1)).toFixed(2)} a litre.` : '' }
   ];
@@ -254,18 +256,36 @@ function owed() {
   return html;
 }
 
+function farmMilk(month = thisMonth()) {
+  const m = (state.data.farm_milk || []).filter(x => String(x.date).startsWith(month));
+  const litres = sum(m, x => x.litres);
+  return { days: m, litres, avg: m.length ? litres / m.length : 0 };
+}
 function farm() {
-  const d = state.data, fm = monthTotals(thisMonth(), 'FARM');
+  const d = state.data, fm = monthTotals(thisMonth(), 'FARM'), milk = farmMilk();
+  const perL = milk.litres ? fm.spent / milk.litres : 0;
   const feed = d.feed.filter(f => f.business === 'FARM');
-  let html = lead('l-FARM', 'Farm, this month', rupee(fm.spent), 'spent on running the farm') + block('Feed in stock', 'Feed bought and not yet used up. When new feed of the same kind is bought, the old stock is counted as used unless you say some is left.',
+  let html = perL
+    ? lead('l-FARM', 'Farm cost per litre, this month', `₹${perL.toFixed(2)}`, `${rupee(fm.spent)} spent ÷ ${Math.round(milk.litres).toLocaleString('en-IN')} L of milk produced. Feed taken from stock and salaries count once they are recorded, so this will rise.`)
+    : lead('l-FARM', 'Farm, this month', rupee(fm.spent), 'spent on running the farm');
+  if (milk.days.length) {
+    const max = Math.max(...milk.days.map(x => num(x.litres)), 1);
+    const short = milk.days.filter(x => x.cows && x.cows < Math.max(...milk.days.map(y => y.cows || 0)));
+    html += block('Milk produced this month', 'Total farm milk each day, morning and evening together, from the milk report or your chat message.',
+      `<p class="big">${Math.round(milk.litres).toLocaleString('en-IN')} L</p><p class="say">about ${milk.avg.toFixed(1)} L a day over ${milk.days.length} days</p>
+       <div class="cols" role="img" aria-label="Farm milk each day this month">${milk.days.map(x => `<div class="c" title="${esc(dayText(x.date))}: ${esc(x.litres)} L"><i class="k1 farmbar" style="height:${(num(x.litres) / max * 140).toFixed(1)}px"></i></div>`).join('')}</div>
+       <div class="axis"><span>${esc(dayText(milk.days[0].date))}</span><span>${esc(dayText(milk.days.at(-1).date))}</span></div>
+       ${short.length ? `<p class="say watch">Fewer cows were recorded on ${esc(short.map(x => dayText(x.date)).join(', '))}.</p>` : ''}`);
+  }
+  html += block('Feed in stock', 'Feed bought and not yet used up. When new feed of the same kind is bought, the old stock is counted as used unless you say some is left.',
     feed.length ? rows([...feed.map(f => ({
       k: f.item_key.replace(/^./, c => c.toUpperCase()),
       ks: `${f.quantity_left ? Math.round(f.quantity_left).toLocaleString('en-IN') + ' ' + f.unit + ' left, ' : ''}bought ${dayText(f.oldest_purchase)}`,
       v: rupee(f.value_left)
     })), { k: 'Total feed in stock', v: rupee(sum(feed, f => f.value_left)), cls: 'total' }]) : '<p class="say">No feed in stock is recorded.</p>');
   html += block('Farm spending by kind', 'Money spent on the farm this month, by kind, biggest first.', bars(byKind(fm.rows, 'expense')));
-  html += block('Cost per litre', 'What one litre of the farm\'s milk costs to produce: all farm spending divided by litres produced.',
-    '<p class="say">Send the farm\'s milk litres in chat, for example "farm milk 120 litres today", and this will fill in.</p>');
+  if (!perL) html += block('Cost per litre', 'What one litre of the farm\'s milk costs to produce: all farm spending divided by litres produced.',
+    '<p class="say">Send the farm\'s milk litres in chat, for example "farm milk 85 litres today", and this will fill in.</p>');
   return html;
 }
 
@@ -339,6 +359,15 @@ function month() {
     html += block('By business', 'How each business did this month.', rows(['FARM', 'STORE', 'CC-MIRAI'].map(b => {
       const x = monthTotals(mk, b); return { k: UNITS[b], ks: `${rupee(x.income)} earned, ${rupee(x.spent)} spent`, v: rupee(x.left) };
     })));
+  }
+  const mm = (state.data.farm_milk_months || []).find(x => x.month === mk);
+  if (mm && num(mm.litres) > 0 && (state.unit === 'ALL' || state.unit === 'FARM')) {
+    const fs = monthTotals(mk, 'FARM').spent;
+    html += block('Farm milk and cost per litre', 'Farm spending in this month divided by the milk the farm produced in this month.', rows([
+      { k: 'Milk produced', ks: mm.days ? `about ${(num(mm.litres) / mm.days).toFixed(1)} L a day` : '', v: `${Math.round(num(mm.litres)).toLocaleString('en-IN')} L` },
+      { k: 'Farm spending', v: rupee(fs) },
+      { k: 'Cost per litre', v: `₹${(fs / num(mm.litres)).toFixed(2)}`, cls: 'total' }
+    ]) + '<p class="say">Feed taken from stock and salaries count only once they are recorded.</p>');
   }
   html += block('Money earned', 'Sales and other income this month.', bars(byKind(t.rows, 'income')));
   html += block('Money spent', 'Running costs this month, by kind, biggest first.', bars(byKind(t.rows, 'expense')));
