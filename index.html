@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maharani Finance</title>
+<meta name="theme-color" content="#22305a">
+<meta name="description" content="Money in, money out and who owes whom for the Farm, Store and Collection Centre.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <h1>Maharani Finance</h1>
+    <button id="refresh" class="fresh" type="button" aria-label="Refresh figures">Loading…</button>
+  </div>
+  <nav class="units" aria-label="Choose business">
+    <button type="button" data-unit="ALL" aria-pressed="true">All</button>
+    <button type="button" data-unit="FARM" aria-pressed="false">Farm</button>
+    <button type="button" data-unit="STORE" aria-pressed="false">Store</button>
+    <button type="button" data-unit="CC-MIRAI" aria-pressed="false">Collection Centre</button>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  <p class="loading">Loading your figures…</p>
+</main>
+
+<section id="signin" class="signin" hidden>
+  <h2>Sign in</h2>
+  <p>Type your email. We'll send you a link. Open it on this phone and you'll stay signed in.</p>
+  <form id="signin-form">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" inputmode="email" required>
+    <button type="submit">Send me the sign-in link</button>
+  </form>
+  <p id="signin-msg" class="note" role="status"></p>
+</section>
+
+<nav class="tabs" aria-label="Screens">
+  <a href="#home" data-tab="home"><span class="ic" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</a>
+  <a href="#activity" data-tab="activity"><span class="ic" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></span>What happened</a>
+  <a href="#owed" data-tab="owed"><span class="ic" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></span>Who owes</a>
+  <a href="#business" data-tab="business"><span class="ic" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10l8-5 8 5v10M9 20v-6h6v6"/></svg></span>Business</a>
+  <a href="#month" data-tab="month"><span class="ic" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>Month</a>
+</nav>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
