@@ -247,3 +247,6 @@ h3.sub.u-FARM { color: var(--farm); } h3.sub.u-STORE { color: var(--store); } h3
 .bu.u-FARM { color: var(--farm); } .bu.u-STORE { color: var(--store); } .bu.u-CC-MIRAI { color: var(--cc); }
 .signin button:disabled { opacity: .5; cursor: default; }
 .signin .linkish { background: none; color: var(--indigo); border: 0; text-decoration: underline; font-weight: 600; min-height: 48px; padding: 0; margin-top: 10px; text-align: left; }
+.setpw label { display: block; font-weight: 600; margin-top: 10px; }
+.setpw input { width: 100%; min-height: 52px; border: 2px solid var(--muted); border-radius: 10px; padding: 8px 12px; font-size: 18px; margin-top: 4px; background: #fff; }
+.setpw button { display: block; width: 100%; min-height: 52px; margin-top: 12px; border-radius: 10px; border: 0; background: var(--indigo); color: #fff; font-weight: 700; cursor: pointer; }

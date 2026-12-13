@@ -18,7 +18,7 @@ const EVENT = {
   feed_inventory_purchase: 'Feed bought', expense_accrual: 'Bill recorded', record_income: 'Money received'
 };
 
-const state = { data: null, unit: 'ALL', monthIdx: null, feedShown: 40, tips: new Set() };
+const state = { needPw: false, data: null, unit: 'ALL', monthIdx: null, feedShown: 40, tips: new Set() };
 const main = document.getElementById('main');
 
 /* ---------- helpers ---------- */
@@ -345,6 +345,14 @@ function month() {
   return html;
 }
 
+function setPwPanel() {
+  return `<section class="lead setpw"><p class="lk">Set a password</p>
+    <p class="ls">You signed in with an email link. Choose a password so next time you can sign in straight away, without waiting for an email.</p>
+    <form id="pw-form"><label for="newpw">New password (at least 8 characters)</label>
+    <input id="newpw" type="password" autocomplete="new-password" minlength="8" required>
+    <button type="submit">Save password</button></form><p id="pw-msg" class="note" role="status"></p></section>`;
+}
+
 /* ---------- render and events ---------- */
 const SCREENS = { home, activity, owed, business, month };
 function tab() { const h = location.hash.slice(1); return SCREENS[h] ? h : (h === 'home-cash' ? 'home' : 'home'); }
@@ -355,7 +363,7 @@ function render(keepScroll) {
   document.querySelectorAll('.units button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.unit === state.unit)));
   document.body.dataset.unit = state.unit;
   const y = window.scrollY;
-  try { main.innerHTML = SCREENS[t](); }
+  try { main.innerHTML = (state.needPw ? setPwPanel() : '') + SCREENS[t](); }
   catch (err) { console.error(err); main.innerHTML = '<p class="empty">This screen could not be shown. Pull down to refresh, or try again later.</p>'; }
   if (keepScroll) window.scrollTo(0, y);
   else if (location.hash === '#home-cash') document.getElementById('home-cash')?.scrollIntoView();
@@ -366,6 +374,18 @@ document.querySelector('.units').addEventListener('click', e => {
   state.unit = b.dataset.unit; state.feedShown = 40;
   try { localStorage.setItem('unit', state.unit); } catch {}
   render();
+});
+main.addEventListener('submit', async e => {
+  if (e.target.id !== 'pw-form') return;
+  e.preventDefault();
+  const pw = document.getElementById('newpw').value, m = document.getElementById('pw-msg');
+  if (pw.length < 8) { m.textContent = 'Use at least 8 characters.'; return; }
+  m.textContent = 'Saving…';
+  const { error } = await client.auth.updateUser({ password: pw, data: { has_password: true } });
+  if (error) { m.textContent = `The password could not be saved: ${error.message}`; return; }
+  state.needPw = false; render(true);
+  freshBtn.textContent = 'Password saved';
+  setTimeout(() => state.data && setFresh(), 4000);
 });
 main.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
@@ -433,6 +453,7 @@ function showSignin() {
     const { error } = await client.auth.signInWithPassword({ email: emailEl.value.trim(), password: pwEl.value });
     btn.disabled = false;
     if (error) { msg.textContent = /invalid/i.test(error.message) ? 'That email and password do not match. Check them and try again.' : `Could not sign in: ${error.message}`; return; }
+    try { await client.auth.updateUser({ data: { has_password: true } }); } catch {}
     location.replace(location.pathname + '#home'); location.reload();
   });
   linkBtn.addEventListener('click', async () => {
@@ -456,6 +477,7 @@ async function start() {
   client = createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   const { data: { session } } = await client.auth.getSession();
   if (!session) return showSignin();
+  state.needPw = !session.user?.user_metadata?.has_password;
   if (!SCREENS[location.hash.slice(1)]) history.replaceState(null, '', location.pathname + '#home');
   load();
 }
