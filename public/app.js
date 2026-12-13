@@ -15,7 +15,7 @@ const EVENT = {
   money_transfer: 'Money moved', farmer_payment: 'Farmers paid', vendor_payment: 'Bill paid',
   farmer_settlement: 'Milk bought from farmers', farmer_advance: 'Advance given to a farmer',
   farmer_opening_advance: 'Old farmer advance recorded', reversal: 'Entry undone', test_sale_reversal: 'Test entry removed',
-  feed_inventory_purchase: 'Feed bought', expense_accrual: 'Bill recorded', record_income: 'Money received'
+  feed_inventory_purchase: 'Feed bought', feed_consumption: 'Feed used', expense_accrual: 'Bill recorded', record_income: 'Money received'
 };
 
 const state = { needPw: false, data: null, unit: 'ALL', monthIdx: null, feedShown: 40, tips: new Set() };
