@@ -425,15 +425,25 @@ function showSignin() {
   if (hp.get('error_code') === 'otp_expired') msg.textContent = 'That sign-in link has expired or was already used. Each new link cancels the older ones, so always open the newest email.';
   else if (hp.get('error')) msg.textContent = 'Sign-in did not finish. Please ask for a new link.';
   if (hp.get('error')) history.replaceState(null, '', location.pathname);
+  const emailEl = document.getElementById('email'), pwEl = document.getElementById('password'), linkBtn = document.getElementById('link-btn');
   document.getElementById('signin-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const email = document.getElementById('email').value.trim();
-    msg.textContent = 'Sending…'; btn.disabled = true;
+    if (!pwEl.value) { msg.textContent = 'Type your password, or use the email link below.'; pwEl.focus(); return; }
+    msg.textContent = 'Signing in…'; btn.disabled = true;
+    const { error } = await client.auth.signInWithPassword({ email: emailEl.value.trim(), password: pwEl.value });
+    btn.disabled = false;
+    if (error) { msg.textContent = /invalid/i.test(error.message) ? 'That email and password do not match. Check them and try again.' : `Could not sign in: ${error.message}`; return; }
+    location.replace(location.pathname + '#home'); location.reload();
+  });
+  linkBtn.addEventListener('click', async () => {
+    const email = emailEl.value.trim();
+    if (!email) { msg.textContent = 'Type your email first.'; emailEl.focus(); return; }
+    msg.textContent = 'Sending…'; linkBtn.disabled = true;
     const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-    if (error && /rate limit/i.test(error.message)) msg.textContent = 'Too many sign-in emails were sent in the last hour. Please wait about an hour, then press the button once.';
+    if (error && /rate limit/i.test(error.message)) msg.textContent = 'Too many sign-in emails were sent in the last hour. Please wait about an hour, then press once.';
     else if (error) msg.textContent = `The link could not be sent: ${error.message}`;
-    else msg.textContent = `Link sent to ${email}. Open the newest email in this same browser and tap the link. Press the button only once.`;
-    setTimeout(() => { btn.disabled = false; }, 60000);
+    else msg.textContent = `Link sent to ${email}. Open the newest email in this same browser and tap the link.`;
+    setTimeout(() => { linkBtn.disabled = false; }, 60000);
   });
 }
 
